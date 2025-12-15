@@ -76,11 +76,11 @@ double Ant::getTourLength(const Graph& graph) const {
     
     double res = 0;
     for (size_t i = 0; i < visited.size() - 1; i++) {
-        int weight = graph.getWeightBetween(visited[i], visited[i + 1]);
+        double weight = graph.getWeightBetween(visited[i], visited[i + 1]);
         if (weight <= 0) return INFINITY;
         res += weight;
     }
-    int finalWeight = graph.getWeightBetween(visited.back(), visited.front());
+    double finalWeight = graph.getWeightBetween(visited.back(), visited.front());
     if (finalWeight <= 0) return INFINITY;
     res += finalWeight;
     return res;
@@ -108,7 +108,7 @@ std::vector<std::pair<int, double>> Ant::calcProbs(double alpha, double beta, Ph
         throw NotFindHamiltonLoopException("Node with id" + std::to_string(currentNode) + " doesn't have neighbors");
     }
     for (int neighbor : unvisited) {
-        int weight = graph.getWeightBetween(currentNode, neighbor);
+        double weight = graph.getWeightBetween(currentNode, neighbor);
         if (weight <= 0) continue;
         double pheromone = pow(phm->getPheromone(currentNode, neighbor), alpha);
         double heuristic = pow(1.0 / weight, beta);
@@ -151,7 +151,7 @@ void Ant::move(int chosen, const Graph& graph) {
         throw AntException("Node already visited or not allowed");
     }
     
-    int weight = graph.getWeightBetween(currentNode, chosen);
+    double weight = graph.getWeightBetween(currentNode, chosen);
     if (weight <= 0) {
         throw AntException("No connection between nodes");
     }

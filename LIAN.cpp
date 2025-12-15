@@ -1,7 +1,5 @@
 #include "LIAN.h"
-#include <filesystem>
 
-namespace fs = std::filesystem;
 
 Map::Map(const char* filename, int len, int wid) {
     std::ifstream in(filename);
@@ -146,6 +144,16 @@ Point::Point(int xCoord, int yCoord, double euc, Point* pt) {
     euclid = euc;
     previous = pt;
     pWay = 0;
+}
+
+Point* Point::makeCopyPtr() {
+    int x_cpy = this->x;
+    int y_cpy = this->y;
+    int euclid_cpy = this->euclid;
+    int pWay_cpy = this->pWay;
+    Point* pt_cpy = new Point(x_cpy, y_cpy, euclid_cpy, this->previous);
+    pt_cpy->pWay += pWay_cpy;
+    return pt_cpy;
 }
 
 double Point::distance(Point* other) const {
@@ -296,7 +304,7 @@ bool PointComparator::operator()(Point* a, Point* b) const {
         return (a->pWay + a->euclid) > (b->pWay + b->euclid);
     }
 
-LIAN::LIAN(double maxAngle, int radius, Map* map, Point* start, Point* end, bool inDegrees) {
+LIAN::LIAN(double maxAngle, int radius, Map* map, Point* start, Point* end, std::vector<Point*> ac, bool inDegrees) {
     this->maxAngle = maxAngle;
     this->radius = radius;
     this->start = start;
@@ -304,6 +312,8 @@ LIAN::LIAN(double maxAngle, int radius, Map* map, Point* start, Point* end, bool
     this->map = map;
     this->isAngleInDegrees = inDegrees;
     this->bestWayLen = 0.0;
+    this->allCoords = ac;
+
 }
 
 LIAN::LIAN(const char* configurationFileName, Map* map) {
@@ -351,7 +361,19 @@ LIAN::~LIAN() {
     }
     
     for (Point* pt : allPoints) {
-        if (pt != start && pt != end) {
+        bool isExternalPoint = false;
+        
+        for (Point* externalPt : allCoords) {
+            if (pt == externalPt) {
+                isExternalPoint = true;
+                break;
+            }
+        }
+        if (pt == start || pt == end) {
+            isExternalPoint = true;
+        }
+        
+        if (!isExternalPoint) {
             delete pt;
         }
     }
@@ -381,6 +403,26 @@ void LIAN::addPointsToOpenIfPossible(Point* point) {
         }
 
         if (point->isAllowedByAngle(pt, maxAngle, isAngleInDegrees) && point->isSectionAllowed(pt, map)) {
+            for (Point* coord : allCoords) {
+                if (coord != point && coord != pt) {
+                    double distToCoord = pt->distance(coord);
+                    if (distToCoord <= radius) {
+                        if (pt->isSectionAllowed(coord, map)) {
+                            double totalWay = point->pWay + point->distance(pt) + distToCoord;
+                            if (weights.find(coord) != weights.end()) {
+                            if (totalWay < weights[coord]) {
+                            weights[coord] = totalWay;
+                            coordPredecessors[coord] = pt;
+                        }
+                        } else {
+                        weights[coord] = totalWay;
+                        coordPredecessors[coord] = pt;
+                        }
+                        }
+                    }
+                }
+            }
+            
             pt->euclid = pt->distance(end);
             if (pt->previous != nullptr) {
                 pt->pWay = point->pWay + pt->distance(point);

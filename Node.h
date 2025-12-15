@@ -6,16 +6,16 @@
 class Node {
     std::string name;
     std::set<Node*> neighbours;
-    std::map<Node*, int> weights;
+    std::map<Node*, double> weights;
     int id;
-    void addNeighbour(Node* neighbour, int weight);
+    void addNeighbour(Node* neighbour, double weight);
     void removeNeighbour(Node* neighbour);
 public:
     Node(const std::string& aname, int aid) : name(aname), id(aid) {}
     const std::string& getName() const { return name; }
     const int getId() const { return id; }
     void setWeight(Node* neighbour, double weight);
-    int getWeight(Node* neighbour);
+    double getWeight(Node* neighbour);
     std::set<Node*> getNeighbours() const { return neighbours; }
     std::set<Node*>::const_iterator nb_begin() const { return neighbours.begin(); }
     std::set<Node*>::const_iterator nb_end() const { return neighbours.end(); }

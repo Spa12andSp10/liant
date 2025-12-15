@@ -17,13 +17,14 @@ void Liant::readFile(const char* pointsFile)
     {
         return;
     }
+    std::getline(file, line);
     while(std::getline(file, line))
     {
         std::istringstream iss(line);
-        std::string name;
+        std::string number, name;
         int x, y;
-        iss >> name >> x >> y;
-        allNames.push_back(name);
+        iss >> number >> name >> x >> y;
+        allNames.push_back(number);
         Point* p = new Point(x, y);
         allCoords.push_back(p);
     }
@@ -36,41 +37,81 @@ std::map<std::pair<Point*, Point*>, double> Liant::calculateWeights(int radius, 
     fs::create_directory(Edge_path);
     fs::create_directory(Maps);
     std::map<std::pair<Point*, Point*>, double> weights;
+    std::vector<std::pair<Point*, Point*>> allPairs;
+    std::vector<std::pair<std::string, std::string>> forFiles;
 
-    int edgeNum = 1;
-    for(int i = 0; i < allCoords.size(); i++)
-    {
-        for(int j = i + 1; j < allCoords.size(); j++)
-        {
-            Map* map = new Map(mapFile);
-            std::string edgeFN = "Edge" + std::to_string(edgeNum) + ".txt";
-            std::string mapFN = "Map" + std::to_string(edgeNum) + ".txt";
-            LIAN lian(angle, radius, map, allCoords[i], allCoords[j], ANGLE_IN_DEGREES);
-            edgeNum++;
-            
-            try {
-                if(lian.findOptimalWay()) 
-                {
-                    
-                    double pathLength = lian.getBest();
-                    std::cout << "Path from " << i << " to " << j << ": " << pathLength << std::endl;
-                    weights[std::make_pair(allCoords[i], allCoords[j])] = pathLength;
-                    lian.saveBestWay(edgeFN, Edge_path);
-
-                }
-                else 
-                {
-                    std::cerr << "No path found from " << i << " to " << j << std::endl;
-                    weights[std::make_pair(allCoords[i], allCoords[j])] = -1.0;
-                }
-            }
-            catch (const std::exception& e) {
-                std::cerr << "Error processing path from " << i << " to " << j << ": " << e.what() << std::endl;
-                weights[std::make_pair(allCoords[i], allCoords[j])] = -1.0;
-            }
-            lian.saveMap(mapFN.c_str(), Maps);
-            delete map;
+    for (int i = 0; i < allCoords.size(); i++) {
+        for (int j = i + 1; j < allCoords.size(); j++) {
+            allPairs.push_back(std::make_pair(allCoords[i], allCoords[j]));
+            forFiles.push_back(std::make_pair(std::to_string(i), std::to_string(j)));
         }
+    }
+
+    for(int i = 0; i < allPairs.size(); i++)
+    {
+        Point* start = allPairs[i].first;
+        Point* end = allPairs[i].second;
+        std::string startToFile = forFiles[i].first;
+        std::string endToFile = forFiles[i].second;
+
+        std::string edgeFN = "Edge" + startToFile + "-" + endToFile + ".txt";
+        std::string mapFN = "Map" + startToFile + "-" + endToFile + ".txt";
+        Map* map = new Map(mapFile);
+        LIAN lian(angle, radius, map, start, end, allCoords, ANGLE_IN_DEGREES);
+        ;
+
+        double cachedDistance;
+        if (pathCache.getPath(start, end, cachedDistance)) {
+            std::cout << "Using cached distance from (" << start->x << "," << start->y 
+                      << ") to (" << end->x << "," << end->y << "): " << cachedDistance << std::endl;
+            weights[allPairs[i]] = cachedDistance;
+            
+            // lian.saveBestWay(edgeFN, Edge_path);
+            pathCache.saveCachedPath(end, lian.getPrevFor(end), edgeFN, Edge_path);
+            // lian.saveMap(mapFN.c_str(), Maps);
+            continue;
+        }
+        
+        try {
+            if(lian.findOptimalWay()) 
+            {
+                double pathLength = lian.getBest();
+                std::cout << "Path from (" << start->x << "," << start->y 
+                          << ") to (" << end->x << "," << end->y 
+                          << "): " << pathLength << std::endl;
+                
+                pathCache.addPath(start, end, pathLength);
+                weights[allPairs[i]] = pathLength;
+                lian.saveBestWay(edgeFN, Edge_path);
+
+                std::map<Point*, double, PointPtrComparator> ways = lian.getWeights();
+                if (!ways.empty()) {
+                    std::cout << "Found " << ways.size() << " reachable points from this path:" << std::endl;
+                    for (const auto& [point, distance] : ways) {
+                        std::cout << "  Point (" << point->x << "," << point->y 
+                                  << ") is reachable with distance: " << distance << std::endl;
+                        
+                        pathCache.addPath(start, point, distance);
+                    }
+                }
+            }
+            else 
+            {
+                std::cerr << "No path found from (" << start->x << "," << start->y 
+                          << ") to (" << end->x << "," << end->y << ")" << std::endl;
+                weights[allPairs[i]] = INFINITY;
+                pathCache.addPath(start, end, INFINITY);
+            }
+        }
+        catch (const std::exception& e) {
+            std::cerr << "Error processing path from (" << start->x << "," << start->y 
+                      << ") to (" << end->x << "," << end->y 
+                      << "): " << e.what() << std::endl;
+            weights[allPairs[i]] = INFINITY;
+            pathCache.addPath(start, end, INFINITY);
+        }
+        lian.saveMap(mapFN.c_str(), Maps);
+        delete map;
     }
     return weights;
 }
@@ -97,9 +138,10 @@ void Liant::createGraph(const std::map<std::pair<Point*, Point*>, double>& weigh
     }
 }
 
-std::vector<int> Liant::findFinalPath(std::string cfgFileName)
+void Liant::findFinalPath(std::string cfgFileName)
 { 
-    std::vector<int> best;
+    fs::path directory = "edge";
+    std::ofstream file(directory / "best_tour.txt");
     AntAlgorithm antAlg(*graph, cfgFileName);
     auto result = antAlg.ShortestHamiltonLoop();
     
@@ -107,25 +149,9 @@ std::vector<int> Liant::findFinalPath(std::string cfgFileName)
     std::cout << "Best tour: ";
     for (int nodeId : result.first) {
         std::cout << nodeId << " ";
-        best.push_back(nodeId);
+        file << nodeId << " ";
     }
     std::cout << result.first[0];
-    best.push_back(result.first[0]);
+    file << result.first[0];
     std::cout << std::endl;
-    return best;
-}
-
-void Liant::drawBest(std::vector<int> best, int radius, double angle, const char* mapFile)
-{
-    std::string Edge_path = "best_edge";
-    fs::create_directory(Edge_path);
-    int edgeNum = 1;
-    for(int i = 0; i < best.size() - 1; i++)
-    {
-        Map* map = new Map(mapFile);
-        std::string edgeFN = "BestEdge" + std::to_string(edgeNum++) + ".txt";
-        LIAN lian(angle, radius, map, allCoords[best[i]], allCoords[best[i+1]]);
-        lian.findOptimalWay();
-        lian.saveBestWay(edgeFN, Edge_path);
-    }
 }

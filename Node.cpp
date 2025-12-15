@@ -1,7 +1,7 @@
 #include "Node.h"
 
 
-void Node::addNeighbour(Node* neighbour, int weight) {
+void Node::addNeighbour(Node* neighbour, double weight) {
     if (neighbour && neighbour != this) {
         neighbours.insert(neighbour);
         setWeight(neighbour, weight);
@@ -21,7 +21,7 @@ void Node::setWeight(Node* neighbour, double weight) {
     }
 }
 
-int Node::getWeight(Node* neighbour) {
+double Node::getWeight(Node* neighbour) {
     if (!neighbour || neighbour == this) return -1;
     
     auto it = weights.find(neighbour);

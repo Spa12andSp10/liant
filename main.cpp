@@ -6,18 +6,25 @@
 #include "algorithm.h"
 using namespace std;
 
-int main()
+int main(int argc, char** argv)
 {
+    if(argc != 4)
+    {
+        cout<<"./a.out points.txt bin_file.txt configuration.txt";
+        return -1;
+    }
+    const char* points = argv[1];
+    const char* binMap = argv[2];
+    const char* config = argv[3];
     int radius, angle;
     cout<<"Введите для радиус и угол в градусах: ";
     cin>>radius>>angle;
-    try {
+    try { 
         Liant liant;
-        liant.readFile("points.txt");
-        auto w = liant.calculateWeights(radius, angle, "bin_file.txt");
+        liant.readFile(points);
+        auto w = liant.calculateWeights(radius, angle, binMap);
         liant.createGraph(w);
-        auto w2 = liant.findFinalPath("configuration.txt");
-        liant.drawBest(w2, radius, angle, "bin_file.txt");
+        liant.findFinalPath(config);
     } catch (const LIANAlgorithmException& lae) {
         cout << lae << endl;
     }

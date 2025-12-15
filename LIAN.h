@@ -9,11 +9,15 @@
 #include <queue>
 #include <string>
 #include <unordered_set>
+#include <map>
+#include <filesystem>
 
 const bool ANGLE_IN_DEGREES = true;
 const bool INCLUDE_POINTS_BETWEEN = true;
 const bool NOT_CLEAR_TRASH = false;
 const bool INCLUDE_OPEN_AND_CLOSED = true;
+
+namespace fs = std::filesystem;
 
 class LIANAlgorithmException {
     std::string name;
@@ -70,6 +74,17 @@ struct Point {
     mutable Point* cached_angle_other = nullptr;
 
     Point(int xCoord, int yCoord, double euc = 0.0, Point* pt = nullptr);
+    Point* makeCopyPtr();
+    bool operator<(const Point& other) const {
+        if (x != other.x) return x < other.x;
+        return y < other.y;
+    }
+    bool operator==(const Point& other) {
+        return (x == other.x && y == other.y);
+    }
+    bool operator!=(const Point& other) {
+        return !(*this == other);
+    }
     double distance(Point* other) const;
     double angle(Point* next, bool inDegrees = false) const;
     std::vector<std::pair<int, int>> pointsBetween(Point* next) const;
@@ -85,6 +100,14 @@ struct PointComparator {
     bool operator()(Point* a, Point* b) const;
 };
 
+struct PointPtrComparator {
+    bool operator()(Point* a, Point* b) const {
+        if (!a || !b) return false;
+        if (a->x != b->x) return a->x < b->x;
+        return a->y < b->y;
+    }
+};
+
 std::ostream& operator<<(std::ostream& os, const Map& obj);
 
 class LIAN {
@@ -97,12 +120,15 @@ class LIAN {
     Map* map;
     Point* start;
     Point* end;
+    std::vector<Point*> allCoords;
+    std::map<Point*, double, PointPtrComparator> weights;
+    std::map<Point*, Point*, PointPtrComparator> coordPredecessors;
     std::vector<Point*> bestWay;
     double bestWayLen;
     bool isEndPointReachable(Point* pt);
     void setBestWayByPoint(Point* pt);
 public:
-    LIAN(double maxAngle, int radius, Map* map, Point* start, Point* end, bool inDegrees = false);
+    LIAN(double maxAngle, int radius, Map* map, Point* start, Point* end, std::vector<Point*> ac, bool inDegrees);
     LIAN(const char* configurationFileName, Map* map);
     ~LIAN();
     void addPointsToOpenIfPossible(Point* point);
@@ -112,13 +138,34 @@ public:
     Point* getStart() {return start;}
     Point* getEnd() {return end;}
     double getBest() {return bestWayLen;}
+    std::map<Point*, Point*, PointPtrComparator> getCP() const { return coordPredecessors; }
+    Point* getPrevFor(Point* coord) const { 
+    if (!coord) return nullptr;
+    
+    for (const auto& [key, value] : coordPredecessors) {
+        if (key && key->x == coord->x && key->y == coord->y) {
+            return value;
+            }
+        }
+        return nullptr;
+    }
+    std::map<Point*, double, PointPtrComparator> getWeights() {return weights;}
     void setStart(Point* newStart) {start = newStart;}
     void setEnd(Point* newEnd) {end = newEnd;}
     void drawLineBetween(Point* first, Point* second, bool SavingResults = false);
     void drawBestWay(bool pointsBetween = false, bool clearTrash = true);
     void saveBestWay(std::string filename, std::string directory, bool pointsBetween = false, bool includeOpenAndClosed = false);
     void saveMap(const char* filename, std::string directory);
-};
+    const std::map<Point*, double, PointPtrComparator>& getPrecomputedWeights() const { return weights; }
+    bool tryUsePrecomputedPath(Point* target, double& distance) const {
+        auto it = weights.find(target);
+        if (it != weights.end()) {
+            distance = it->second;
+            return true;
+        }
+        return false;
+    }
+}; 
 
 std::ostream& operator<<(std::ostream& os, const std::priority_queue<Point*, std::vector<Point*>, PointComparator>& pq);
 

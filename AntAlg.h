@@ -53,7 +53,6 @@ public:
     std::pair<std::vector<int>, double> ShortestHamiltonLoop();
 };
 
-// Исключения 
 class AntException {
 public:
     std::string message;

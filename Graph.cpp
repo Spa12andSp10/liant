@@ -13,7 +13,7 @@ void Graph::removeNode(Node* node) {
     delete node;
 }
 
-void Graph::addEdge(Node* begin, Node* end, int weight, bool isOriented) {
+void Graph::addEdge(Node* begin, Node* end, double weight, bool isOriented) {
     if (nodes.find(begin) == nodes.end() || nodes.find(end) == nodes.end()) return;
     begin->addNeighbour(end, weight);
     if (!isOriented) {
@@ -21,7 +21,7 @@ void Graph::addEdge(Node* begin, Node* end, int weight, bool isOriented) {
     }
 }
 
-void Graph::addEdge(const std::string& begin, const std::string& end, int weight, bool isOriented) {
+void Graph::addEdge(const std::string& begin, const std::string& end, double weight, bool isOriented) {
     Node* beginNode = getNode(begin);
     Node* endNode = getNode(end);
     if (!beginNode) {
@@ -73,7 +73,7 @@ Graph::Graph(const char* file_name, bool isWeighed, bool isOriented) {
     
     std::string source, target;
     if (isWeighed) {
-        int weight;
+        double weight;
         if (isOriented) {
             while (file >> source >> target >> weight) {
                 addEdge(source, target, weight);
